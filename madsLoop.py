@@ -52,6 +52,21 @@ TOOLS = [
                 "required": ["path", "old_string", "new_string"]
             }
         }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "done",
+            "description": "call this when the task is finished, with a short summary what you did.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "summary": {"type": "string", "description": "what you changed and why"},
+                },
+                "required": ["summary"]
+            }
+        }
+
     }
 ]
 
@@ -70,7 +85,7 @@ def run_bash(command, workdir):
     result = subprocess.run(
         command,
         shell=True,
-        cwd=workdir,                  # blank 1
+        cwd=workdir,                 
         capture_output=True,
         text=True,
         timeout=30,
@@ -111,6 +126,8 @@ def execute_tool(name, argdicts, workdir):
     
     if name == "edit_file":
         return edit_file(argdicts['path'], argdicts['old_string'], argdicts['new_string'], workdir)
+    if name == "done":
+        return "OK: finished"
     return "ERROR: unknown tool" + name
 
 def main():
@@ -123,27 +140,36 @@ def main():
     client = OpenAI(base_url=BASE_URL, api_key=os.environ["CS2680_API_KEY"], timeout=120)
 
     messages = [
-        {"role": "system", "content": "You are a coding agent working in the given folder."},
+        {"role": "system", "content": "You are a coding agent working in the given folder.when the task is complete call the done tool with a short summmary."},
         {"role": "user", "content": args.problem},
     ]
 
     total_cost = 0.0
-    for step in range(MAX_STEPS):                                   # blank 1: the limit
+    for step in range(MAX_STEPS):
+                                           
         resp = call_model(client, messages)
         total_cost += getattr(resp.usage, "cost", 0) or 0
         reply = resp.choices[0].message
         messages.append(reply)
 
-        if not reply.tool_calls:                                     # blank 2: "did it ask for a tool?"
+        if not reply.tool_calls:                                     
             print("FINAL:", reply.content)
             break
-
+        finished = False
         for call in reply.tool_calls:
-                args_dict = json.loads(call.function.arguments)
-                output = execute_tool(call.function.name, args_dict, args.workdir)
-                print("STEP", step, "| tool:", call.function.name, args_dict)
-                print("TOOL OUTPUT:", output)
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": output})
+                    finished = False
+        for call in reply.tool_calls:
+            args_dict = json.loads(call.function.arguments)
+            output = execute_tool(call.function.name, args_dict, args.workdir)
+            print("STEP", step, "| tool:", call.function.name, args_dict)
+            print("TOOL OUTPUT:", output)
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": str(output)})
+            if call.function.name == "done":           
+                finished = True
+                print("DONE:", args_dict["summary"])
+        if finished:
+            break
+        
     else:
         raise RuntimeError("step limit reached without a final answer")
 
