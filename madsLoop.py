@@ -36,6 +36,22 @@ TOOLS = [
                    "required": ["path"]
               }
          }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "edit_file",
+            "description": "Repalce a exact string in a file. old_string must appear exactly once.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "File path relative to the working folder"},
+                    "old_string":{"type": "string", "description": "the exact text to find"},
+                    "new_string":{"type": "string", "description": "the text to replace with it"},
+                },
+                "required": ["path", "old_string", "new_string"]
+            }
+        }
     }
 ]
 
@@ -69,11 +85,32 @@ def read_file(path, workdir):
      except Exception as e:
          return "ERROR:" + str(e)
 
+def edit_file(path, old_string, new_string, workdir):
+    full_path = os.path.join(workdir, path)
+    try:
+        with open(full_path, encoding="utf-8") as f:
+            text = f.read()
+    except Exception as e:
+        return "ERROR:" + str(e)
+    count = text.count(old_string)
+    if count == 0:
+        return "ERROR: old_string not found in" + path
+    if count > 1:
+        return "ERROR: old_string appears" + str(count) + "times; include more surrounding text to make it unique"
+    new_text = text.replace(old_string, new_string)
+    with open(full_path, "w", encoding="utf-8") as f:
+        f.write(new_text)
+    return "ok: edited " + path
+    
+
 def execute_tool(name, argdicts, workdir):
     if name == "bash":
         return run_bash(argdicts["command"], workdir)
     if name == "read_file":
         return read_file(argdicts['path'], workdir)
+    
+    if name == "edit_file":
+        return edit_file(argdicts['path'], argdicts['old_string'], argdicts['new_string'], workdir)
     return "ERROR: unknown tool" + name
 
 def main():
