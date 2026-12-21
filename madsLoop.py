@@ -186,10 +186,13 @@ def main():
                     finished = False
         for call in reply.tool_calls:
             args_dict = json.loads(call.function.arguments)
+            log_event(log_path, "tool_call", iteration = step + 1, tool_name = call.function.name, arguments = args_dict)
             output = execute_tool(call.function.name, args_dict, args.workdir)
+            result_text = truncate(str(output))
+            log_event(log_path, "tool_result", iteration = step + 1, tool_name = call.function.name, result = result_text, is_error = str(output).startswith("ERROR"))
             print("STEP", step, "| tool:", call.function.name, args_dict)
             print("TOOL OUTPUT:", output)
-            messages.append({"role": "tool", "tool_call_id": call.id, "content": truncate(str(output))})
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": result_text})
             if call.function.name == "done":           
                 finished = True
                 print("DONE:", args_dict["summary"])
