@@ -3,10 +3,12 @@ import json
 import os
 import subprocess
 from openai import OpenAI
+from datetime import datetime, timezone
 
 MODEL = "qwen/qwen3.6-35b-a3b"
 BASE_URL = os.environ.get("CS2680_BASE_URL", "https://openrouter.ai/api/v1")
 MAX_STEPS = 15
+MAX_OUTPUT_CHARS = 4000
 
 TOOLS = [
     {
@@ -116,6 +118,14 @@ def edit_file(path, old_string, new_string, workdir):
     with open(full_path, "w", encoding="utf-8") as f:
         f.write(new_text)
     return "ok: edited " + path
+
+def log_event(log_path, event, **fields):
+    if log_path is None:
+        return
+    record = {"timestamp": datetime.now(timezone.utc).isoformat(), "event": event}
+    record.update(fields)
+    with open(log_path, "a") as f:
+        f.write(json.dumps(record) + "\n")
     
 
 def execute_tool(name, argdicts, workdir):
@@ -130,12 +140,26 @@ def execute_tool(name, argdicts, workdir):
         return "OK: finished"
     return "ERROR: unknown tool" + name
 
+def truncate(text, limit=MAX_OUTPUT_CHARS):
+    if len(text) <= limit:
+        return text
+    head = text[: limit//2]
+    tail = text[-(limit)//2:]
+    omitted = len(text) - len(head) - len(tail)
+    return head + "\n...[truncated" + str(omitted) + "characters]...\n" + tail
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-p", "--problem", required=True)
     parser.add_argument("--log", action="store_true")
     parser.add_argument("workdir")
     args = parser.parse_args()
+    log_path = None
+    if args.log:
+        os.makedirs("madsloop_logs", exist_ok=True)
+        log_path = "madsloop_logs/run1.jsonl"
+        log_event(log_path, "run_start", model_id=MODEL, workdir=args.workdir)
+
 
     client = OpenAI(base_url=BASE_URL, api_key=os.environ["CS2680_API_KEY"], timeout=120)
 
@@ -154,6 +178,7 @@ def main():
 
         if not reply.tool_calls:                                     
             print("FINAL:", reply.content)
+            log_event(log_path, "run_end", reason = "no_tool_calls", num_iterations = step + 1)
             break
         finished = False
         for call in reply.tool_calls:
@@ -163,14 +188,16 @@ def main():
             output = execute_tool(call.function.name, args_dict, args.workdir)
             print("STEP", step, "| tool:", call.function.name, args_dict)
             print("TOOL OUTPUT:", output)
-            messages.append({"role": "tool", "tool_call_id": call.id, "content": str(output)})
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": truncate(str(output))})
             if call.function.name == "done":           
                 finished = True
                 print("DONE:", args_dict["summary"])
         if finished:
+            log_event(log_path, "run_end", reason = "done", num_iterations = step + 1)
             break
         
     else:
+        log_event(log_path, "run_end", reason = "step_limit", num_iterations = step + 1)
         raise RuntimeError("step limit reached without a final answer")
 
     print("total cost:", total_cost)
