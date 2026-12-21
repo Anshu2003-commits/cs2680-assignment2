@@ -92,7 +92,10 @@ def run_bash(command, workdir):
         text=True,
         timeout=30,
     )
-    return result.stdout + result.stderr
+    output = result.stdout + result.stderr
+    if result.returncode != 0 :
+        return "ERROR: exit code" + str(result.returncode) + "\n" + output
+    return output
 
 def read_file(path, workdir):
      full_path = os.path.join(workdir, path)
