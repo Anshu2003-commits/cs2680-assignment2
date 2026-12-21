@@ -172,6 +172,7 @@ def main():
     for step in range(MAX_STEPS):
                                            
         resp = call_model(client, messages)
+        log_event(log_path, "api_request", iteration=step + 1 , prompt_tokens=resp.usage.prompt_tokens , completion_tokens=resp.usage.completion_tokens , total_tokens=resp.usage.total_tokens )
         total_cost += getattr(resp.usage, "cost", 0) or 0
         reply = resp.choices[0].message
         messages.append(reply)
