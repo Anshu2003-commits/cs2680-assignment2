@@ -49,7 +49,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "edit_file",
-            "description": "Repalce a exact string in a file. old_string must appear exactly once.",
+            "description": "Replace a exact string in a file. old_string must appear exactly once.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -178,7 +178,29 @@ def main():
     client = OpenAI(base_url=BASE_URL, api_key=os.environ["CS2680_API_KEY"], max_retries = 0, timeout=120)
 
     messages = [
-        {"role": "system", "content": "You are a coding agent working in the given folder.when the task is complete call the done tool with a short summmary."},
+        {"role": "system", "content": '''You are a coding agent. You are given a bug report or feature request and a codebase in your working folder. Your job is to change the code so the problem is solved.
+
+            Environment:
+            - Every command runs in your working folder, on Linux.
+            - Use bash to search (grep, find), to run code, and to run tests. Use read_file to read code before you change it. Use edit_file to change it. Use done to finish.
+            - You have a limited number of steps. Do not wander.
+
+            Rules:
+            - Make the smallest change that solves the problem. Do not refactor or clean up unrelated code.
+            - Do not edit test files. The real tests are separate and will replace yours.
+            - Never guess what a function does. Open it and read it.
+            - If a command fails, read the error before you try again. Do not repeat the same command.
+
+            Steps:
+            1. Explore: find the code related to the problem.
+            2. Reproduce: run a test or a small script that shows the problem, before you change anything.
+            3. Fix: edit the code.
+            4. Verify: run the same test or script again and check that it now passes.
+
+            Finishing:
+            - Call done only after you have run something that shows the fix works. If you cannot verify it, say so in the summary.
+            - The summary should say what you changed, in which file, and why.'''},
+
         {"role": "user", "content": args.problem},
     ]
 
