@@ -6,6 +6,7 @@ from openai import OpenAI
 from datetime import datetime, timezone
 import time
 import openai 
+import sys
 
 
 MODEL = "qwen/qwen3.6-35b-a3b"
@@ -182,41 +183,42 @@ def main():
     ]
 
     total_cost = 0.0
-    for step in range(MAX_STEPS):
-                                           
-        resp = call_model(client, messages, log_path, step+1)
-        log_event(log_path, "api_request", iteration=step + 1 , prompt_tokens=resp.usage.prompt_tokens , completion_tokens=resp.usage.completion_tokens , total_tokens=resp.usage.total_tokens )
-        total_cost += getattr(resp.usage, "cost", 0) or 0
-        reply = resp.choices[0].message
-        messages.append(reply)
+    try:
+        for step in range(MAX_STEPS):
+                                            
+            resp = call_model(client, messages, log_path, step+1)
+            log_event(log_path, "api_request", iteration=step + 1 , prompt_tokens=resp.usage.prompt_tokens , completion_tokens=resp.usage.completion_tokens , total_tokens=resp.usage.total_tokens )
+            total_cost += getattr(resp.usage, "cost", 0) or 0
+            reply = resp.choices[0].message
+            messages.append(reply)
 
-        if not reply.tool_calls:                                     
-            print("FINAL:", reply.content)
-            log_event(log_path, "run_end", reason = "no_tool_calls", num_iterations = step + 1)
-            break
-        finished = False
-        for call in reply.tool_calls:
-                    finished = False
-        for call in reply.tool_calls:
-            args_dict = json.loads(call.function.arguments)
-            log_event(log_path, "tool_call", iteration = step + 1, tool_name = call.function.name, arguments = args_dict)
-            output = execute_tool(call.function.name, args_dict, args.workdir)
-            result_text = truncate(str(output))
-            log_event(log_path, "tool_result", iteration = step + 1, tool_name = call.function.name, result = result_text, is_error = str(output).startswith("ERROR"))
-            print("STEP", step, "| tool:", call.function.name, args_dict)
-            print("TOOL OUTPUT:", output)
-            messages.append({"role": "tool", "tool_call_id": call.id, "content": result_text})
-            if call.function.name == "done":           
-                finished = True
-                print("DONE:", args_dict["summary"])
-        if finished:
-            log_event(log_path, "run_end", reason = "done", num_iterations = step + 1)
-            break
-        
-    else:
-        log_event(log_path, "run_end", reason = "step_limit", num_iterations = step + 1)
-        raise RuntimeError("step limit reached without a final answer")
-
+            if not reply.tool_calls:                                     
+                print("FINAL:", reply.content)
+                log_event(log_path, "run_end", reason = "no_tool_calls", num_iterations = step + 1)
+                break
+            finished = False
+            for call in reply.tool_calls:
+                args_dict = json.loads(call.function.arguments)
+                log_event(log_path, "tool_call", iteration = step + 1, tool_name = call.function.name, arguments = args_dict)
+                output = execute_tool(call.function.name, args_dict, args.workdir)
+                result_text = truncate(str(output))
+                log_event(log_path, "tool_result", iteration = step + 1, tool_name = call.function.name, result = result_text, is_error = str(output).startswith("ERROR"))
+                print("STEP", step, "| tool:", call.function.name, args_dict)
+                print("TOOL OUTPUT:", output)
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": result_text})
+                if call.function.name == "done":           
+                    finished = True
+                    print("DONE:", args_dict["summary"])
+            if finished:
+                log_event(log_path, "run_end", reason = "done", num_iterations = step + 1)
+                break
+            
+        else:
+            log_event(log_path, "run_end", reason = "step_limit", num_iterations = step + 1)
+            sys.exit(1)
+    except Exception:
+        log_event(log_path, "run_end", reason = "error", num_iterations = step + 1)
+        raise
     print("total cost:", total_cost)
 
 
