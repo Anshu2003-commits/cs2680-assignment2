@@ -4,11 +4,16 @@ import os
 import subprocess
 from openai import OpenAI
 from datetime import datetime, timezone
+import time
+import openai 
+
 
 MODEL = "qwen/qwen3.6-35b-a3b"
 BASE_URL = os.environ.get("CS2680_BASE_URL", "https://openrouter.ai/api/v1")
 MAX_STEPS = 15
 MAX_OUTPUT_CHARS = 4000
+MAX_RETRIES = 4
+
 
 TOOLS = [
     {
@@ -73,16 +78,21 @@ TOOLS = [
 ]
 
 
-def call_model(client, messages):
-    resp = client.chat.completions.create(
-        model=MODEL,
-        messages=messages,
-        tools=TOOLS,
-        extra_body={"reasoning": {"effort": "low"}},
-    )
-    return resp
-
-
+def call_model(client, messages, log_path, iteration):
+    for attempt in range(MAX_RETRIES):
+        try:
+            return client.chat.completions.create(
+                model=MODEL,
+                messages=messages,
+                tools=TOOLS,
+                extra_body={"reasoning": {"effort": "low"}})
+        except (openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError) as e:
+            if attempt == MAX_RETRIES - 1:
+                raise
+            backoff = 2**attempt 
+            log_event(log_path, "api_retry", iteration = iteration, error = str(e), backoff_s = backoff)
+            time.sleep(backoff)
+     
 def run_bash(command, workdir):
     result = subprocess.run(
         command,
@@ -164,7 +174,7 @@ def main():
         log_event(log_path, "run_start", model_id=MODEL, workdir=args.workdir)
 
 
-    client = OpenAI(base_url=BASE_URL, api_key=os.environ["CS2680_API_KEY"], timeout=120)
+    client = OpenAI(base_url=BASE_URL, api_key=os.environ["CS2680_API_KEY"], max_retries = 0, timeout=120)
 
     messages = [
         {"role": "system", "content": "You are a coding agent working in the given folder.when the task is complete call the done tool with a short summmary."},
@@ -174,7 +184,7 @@ def main():
     total_cost = 0.0
     for step in range(MAX_STEPS):
                                            
-        resp = call_model(client, messages)
+        resp = call_model(client, messages, log_path, step+1)
         log_event(log_path, "api_request", iteration=step + 1 , prompt_tokens=resp.usage.prompt_tokens , completion_tokens=resp.usage.completion_tokens , total_tokens=resp.usage.total_tokens )
         total_cost += getattr(resp.usage, "cost", 0) or 0
         reply = resp.choices[0].message
