@@ -36,11 +36,13 @@ TOOLS = [
          "type": "function",
          "function": {
               "name": "read_file",
-              "description": "Read a text file inside a working folder and return its contents",
+              "description": "Read a text file inside the working folder. Large outputs are truncated in the middle, so for big files use grep -n to find the line, then pass start_line and end_line (about 15 lines above and 30 below). Each line is shown with its line number; the numbers are not part of the file.",
               "parameters": {
                    "type": "object",
                    "properties": {
                         "path": {"type": "string", "description": "File path relative to working folder"},
+                        "start_line": {"type": "integer", "description": "First line to read, counting from 1. Optional."},
+                        "end_line": {"type": "integer", "description": "Last line to read, inclusive. Optional."},
                    },
                    "required": ["path"]
               }
@@ -109,13 +111,20 @@ def run_bash(command, workdir):
         return "ERROR: exit code" + str(result.returncode) + "\n" + output
     return output
 
-def read_file(path, workdir):
+def read_file(path, workdir, start_line = None, end_line = None):
      full_path = os.path.join(workdir, path)
      try:
-        with open(full_path, encoding="utf-8") as f:
-            return f.read()
+        with open(full_path, encoding="utf-8", errors = "replace") as f:
+            lines = f.read().splitlines()
      except Exception as e:
          return "ERROR:" + str(e)
+     start = start_line or 1
+     end = end_line or len(lines)
+     chunk = lines[start-1:end]
+     if not chunk:
+         return "(no line in that range; the file has " + str(len(lines)) + " lines)"
+     return "\n".join(str(n) + ": " + text for n, text in enumerate(chunk, start=start))
+                                                            
 
 def edit_file(path, old_string, new_string, workdir):
     full_path = os.path.join(workdir, path)
@@ -147,7 +156,7 @@ def execute_tool(name, argdicts, workdir):
     if name == "bash":
         return run_bash(argdicts["command"], workdir)
     if name == "read_file":
-        return read_file(argdicts['path'], workdir)
+        return read_file(argdicts['path'], workdir, argdicts.get("start_line"), argdicts.get("end_line"))
     
     if name == "edit_file":
         return edit_file(argdicts['path'], argdicts['old_string'], argdicts['new_string'], workdir)
@@ -191,6 +200,7 @@ def main():
             - Do not edit test files. The real tests are separate and will replace yours.
             - Never guess what a function does. Open it and read it.
             - If a command fails, read the error before you try again. Do not repeat the same command.
+            - Line numbers shown by read_file are not part of the file. Never include them in old_string.
 
             Steps:
             1. Explore: find the code related to the problem.
