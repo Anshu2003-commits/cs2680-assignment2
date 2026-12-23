@@ -2,3 +2,4 @@ logs/
 .env
 __pycache__/
 madsLoop_logs/
+.venv/

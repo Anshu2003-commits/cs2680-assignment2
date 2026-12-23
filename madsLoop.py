@@ -7,11 +7,12 @@ from datetime import datetime, timezone
 import time
 import openai 
 import sys
+import traceback
 
 
 MODEL = "qwen/qwen3.6-35b-a3b"
 BASE_URL = os.environ.get("CS2680_BASE_URL", "https://openrouter.ai/api/v1")
-MAX_STEPS = 15
+MAX_STEPS = 50
 MAX_OUTPUT_CHARS = 4000
 MAX_RETRIES = 4
 
@@ -170,8 +171,8 @@ def main():
     args = parser.parse_args()
     log_path = None
     if args.log:
-        os.makedirs("madsloop_logs", exist_ok=True)
-        log_path = "madsloop_logs/run1.jsonl"
+        os.makedirs("madsLoop_logs", exist_ok=True)
+        log_path = "madsLoop_logs/run1.jsonl"
         log_event(log_path, "run_start", model_id=MODEL, workdir=args.workdir)
 
 
@@ -215,7 +216,7 @@ def main():
             messages.append(reply)
 
             if not reply.tool_calls:                                     
-                print("FINAL:", reply.content)
+                print("FINAL:", reply.content, file=sys.stderr)
                 log_event(log_path, "run_end", reason = "no_tool_calls", num_iterations = step + 1)
                 break
             finished = False
@@ -225,23 +226,23 @@ def main():
                 output = execute_tool(call.function.name, args_dict, args.workdir)
                 result_text = truncate(str(output))
                 log_event(log_path, "tool_result", iteration = step + 1, tool_name = call.function.name, result = result_text, is_error = str(output).startswith("ERROR"))
-                print("STEP", step, "| tool:", call.function.name, args_dict)
-                print("TOOL OUTPUT:", output)
+                print("STEP", step, "| tool:", call.function.name, args_dict, file=sys.stderr)
+                print("TOOL OUTPUT:", output, file=sys.stderr)
                 messages.append({"role": "tool", "tool_call_id": call.id, "content": result_text})
                 if call.function.name == "done":           
                     finished = True
-                    print("DONE:", args_dict["summary"])
+                    print("DONE:", args_dict["summary"], file=sys.stderr)
             if finished:
                 log_event(log_path, "run_end", reason = "done", num_iterations = step + 1)
                 break
             
         else:
             log_event(log_path, "run_end", reason = "step_limit", num_iterations = step + 1)
-            sys.exit(1)
+            
     except Exception:
         log_event(log_path, "run_end", reason = "error", num_iterations = step + 1)
-        raise
-    print("total cost:", total_cost)
+        traceback.print_exc()
+    print("total cost:", total_cost, file=sys.stderr)
 
 
 if __name__ == "__main__":
