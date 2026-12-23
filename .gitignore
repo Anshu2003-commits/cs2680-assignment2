@@ -2,9 +2,11 @@ logs/
 .env
 __pycache__/
 madsLoop_logs/
-.venv/SWE-bench_Pro-os/
+.venv/
+SWE-bench_Pro-os/
 pro_eval/
 patches.json
 model_patch_*.diff
 run_logs/
 .problem_*.txt
+evaluation_scripts/task_test.json
