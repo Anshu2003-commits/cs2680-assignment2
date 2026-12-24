@@ -15,6 +15,7 @@ BASE_URL = os.environ.get("CS2680_BASE_URL", "https://openrouter.ai/api/v1")
 MAX_STEPS = 80
 MAX_OUTPUT_CHARS = 4000
 MAX_RETRIES = 4
+BASH_TIMEOUT = 120
 
 
 TOOLS = [
@@ -98,17 +99,22 @@ def call_model(client, messages, log_path, iteration):
             time.sleep(backoff)
      
 def run_bash(command, workdir):
-    result = subprocess.run(
-        command,
-        shell=True,
-        cwd=workdir,                 
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    try:
+        result = subprocess.run(
+            command,
+            shell=True,
+            cwd=workdir,                 
+            capture_output=True,
+            text=True,
+            timeout=BASH_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        return ("ERROR: command timed out after " + str(BASH_TIMEOUT) + " seconds and was stopped. "
+                "Run something smaller, for example one test file or one package, "
+                "instead of a full build or the whole test suite.")
     output = result.stdout + result.stderr
     if result.returncode != 0 :
-        return "ERROR: exit code" + str(result.returncode) + "\n" + output
+        return "ERROR: exit code " + str(result.returncode) + "\n" + output
     return output
 
 def read_file(path, workdir, start_line = None, end_line = None):
