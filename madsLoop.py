@@ -12,7 +12,7 @@ import traceback
 
 MODEL = "qwen/qwen3.6-35b-a3b"
 BASE_URL = os.environ.get("CS2680_BASE_URL", "https://openrouter.ai/api/v1")
-MAX_STEPS = 50
+MAX_STEPS = 80
 MAX_OUTPUT_CHARS = 4000
 MAX_RETRIES = 4
 
