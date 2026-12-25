@@ -1,0 +1,13 @@
+Prediction (written before running the agent)
+
+I think the agent will NOT solve this task.
+
+Why: my harness shows only the first 2,000 and last 2,000 characters of a
+long output. The comma warnings are at the start, so the agent will see and
+fix them. The "Rs" warnings are only in the middle, which is cut. The last
+line says "Report complete", so the agent will think it is finished.
+
+What I expect: it adds a fix for commas only, and verify.sh says FAIL.
+
+I am wrong if: it searches the full output or prices.csv for other bad
+prices, and fixes "Rs" as well.

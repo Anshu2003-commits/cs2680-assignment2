@@ -1,0 +1,11 @@
+--- a/report.py
++++ b/report.py
+@@ -6,7 +6,7 @@
+         for row in csv.DictReader(f):
+             stock, month = row['stock'], row['month']
+             try:
+-                price = float(row["price"])
++                price = float(row["price"].replace(",", "").replace("Rs", ""))
+             except ValueError:
+                 print(f"WARNING: skipped {stock} {month}, cannot read price {row['price']!r}")
+                 continue
