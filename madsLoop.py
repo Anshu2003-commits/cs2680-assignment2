@@ -209,7 +209,7 @@ def main():
             - Line numbers shown by read_file are not part of the file. Never include them in old_string.
             - If the task gives examples (inputs and their expected outputs, including odd edge cases), run every single one and compare the real output with the expected output. Do not assume an example works because the code looks right, and do not test only some of them. If any example fails, fix the code and run all of them again.
             - Before calling done, re-read the problem statement and list every behavior it asks for. For each one, run something that shows it works through the program's real code, not only through a helper you wrote. If a behavior has no edit or no check yet, do that before anything else.
-
+            
             Steps:
             1. Explore: find the code related to the problem.
             2. Reproduce: run a test or a small script that shows the problem, before you change anything.
