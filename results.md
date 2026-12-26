@@ -30,3 +30,9 @@ Model: qwen/qwen3.6-35b-a3b. Score: **6/10 resolved**. Total cost of these runs:
 
 - Each result is a single run, and runs vary, so this is weak evidence.
 - All four failures were mostly correct and missed one small detail.
+
+## My own tasks
+
+**stock_report:** predicted FAIL, got PASS. The agent first fixed only the commas, then found "Rs" by searching the full output for WARNING.
+Ablation: 3/3 passed with rule 2 and 3/3 without it, so rule 2 was not the reason.
+Cost: rule 2 made runs about 60% more expensive ($0.0126 vs $0.0078 on average), with no gain on this task.

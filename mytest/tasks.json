@@ -1,0 +1,7 @@
+{
+  "stock_report": {
+    "instance_id": "stock_report",
+    "docker_image": "stock_report",
+    "problem_statement": "The monthly report printed by report.py is missing some months, and some of\nthe changes look wrong. Every stock in prices.csv should have a correct\npercentage change for every month after its first.\n\nFind the cause and fix report.py. Do not edit prices.csv. Keep the output\nformat of the percentage lines the same."
+  }
+}
